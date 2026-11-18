@@ -4,6 +4,8 @@
 #include <pthread.h>
 #include <stdatomic.h>
 
+#define MAX_THREADS 64
+extern size_t nthreads; // number of threads used
 // ============================= JOB
 typedef struct {
     void (*fn)(void *arg);
@@ -20,5 +22,5 @@ void ws_run_job(job *j);
 void ws_do_work();
 
 // ============================= INIT/SHUTDOWN
-void ws_init(size_t nthreads);
+void ws_init(size_t nthreads, void (*init)(size_t id));
 void ws_shutdown();

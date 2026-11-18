@@ -4,7 +4,8 @@
 #include <stdlib.h>
 
 #define DEQUE_SIZE (1 << 16)
-#define MAX_THREADS 64
+
+size_t nthreads;
 
 // ============================= DEQUE
 /*
@@ -18,7 +19,6 @@ typedef struct {
 
 static deque deques[MAX_THREADS];
 static pthread_t threads[MAX_THREADS];
-static size_t nthreads; // number of threads used
 static _Thread_local deque *self;
 static _Atomic i32 stop;
 
@@ -120,6 +120,11 @@ void ws_do_work() {
 }
 
 /*
+ * per-thread init function
+ */
+static void (*thread_init)(size_t id);
+
+/*
  * workers pop jobs from their queue or steal from others'
  * until told to stop
  * also initializes `self` deque
@@ -127,6 +132,8 @@ void ws_do_work() {
 static void *worker(void *arg) {
     size_t worker_id = (size_t)arg;
     self = &deques[worker_id];
+    if (thread_init)
+        thread_init(worker_id);
     while (!stop) {
         ws_do_work();
     }
@@ -141,13 +148,14 @@ static void *worker(void *arg) {
  * initializes the worker deques
  * creates a thread per worker
  */
-void ws_init(size_t nt) {
+void ws_init(size_t nt, void (*init)(size_t id)) {
     if (64 < nt) {
         printf("-p must be at most 64\n");
         exit(1);
     }
     nthreads = nt;
     stop = 0;
+    thread_init = init;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 64 << 20);
@@ -158,6 +166,8 @@ void ws_init(size_t nt) {
         pthread_create(&threads[i], &attr, worker, (void *)i);
     }
     self = &deques[0];
+    if (thread_init)
+        thread_init(0);
     pthread_attr_destroy(&attr);
 }
 
