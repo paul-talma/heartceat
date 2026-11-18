@@ -23,7 +23,7 @@ static void run(void *p) {
     ld *d = p;
     for (size_t i = d->cur; i < d->high; ++i) {
         d->body(d->ctx, i);
-        if (beat() && d->high - i > 1) {
+        if (beat(NULL) && d->high - i > 1) {
             // TODO: need to free these
             ld *u = malloc(sizeof(*u)); // heap allocated lds
             *u = *d;

@@ -79,18 +79,18 @@ static void hb_sum_job(void *p) {
     a->result = hb_sum(a->node);
 }
 
-static u64 hb_sum(struct node *node) {
+static u64 run_tree_sum_hb(struct node *node, thread_state *ts) {
     if (!node)
         return 0;
     if (!node->right) { // fork only if right child !NULL
-        return node->val + hb_sum(node->left);
+        return node_work(node->val) + run_tree_sum_hb(node->left, ts);
     }
     sum_arg a = {
         .node = node->right,
         .result = 0,
     };
     job j = {
-        .fn = &hb_sum_job,
+        .fn = &tree_sum_job_hb,
         .arg = &a,
         .done = 0,
     };
@@ -100,15 +100,18 @@ static u64 hb_sum(struct node *node) {
         .next = NULL,
         .prev = NULL,
     };
-    hb_fork(&jr);
-    u64 left_sum = hb_sum(node->left);
-    hb_join(&jr);
-    return left_sum + a.result + node->val;
+    hb_fork(&jr, ts);
+    u64 left_sum = run_tree_sum_hb(node->left, ts);
+    if (hb_join(&jr, ts))
+        a.result = run_tree_sum_hb(node->right, ts);
+    return left_sum + a.result + node_work(node->val);
 }
 
-static u64 run_heartbeat(struct node *root, const struct kconfig *cfg) {
+static u64 tree_sum_hb(struct node *root, const struct kconfig *cfg) {
+    tree_work = cfg->work;
     hb_runtime_init(cfg->nthreads, cfg->heartbeat);
-    u64 sum = hb_sum(root);
+    thread_state *ts = hb_state();
+    u64 sum = run_tree_sum_hb(root, ts);
     hb_runtime_shutdown();
     return sum;
 }

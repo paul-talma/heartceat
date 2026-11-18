@@ -16,13 +16,17 @@ typedef struct {
     char pad[CACHE_LINE - sizeof(_Atomic bool)];
 } hb_flag;
 
+struct thread_state {
     char pad_front[CACHE_LINE];
-    promotable_jobs pj;
+    promotable_jobs promotable_jobs_;
     size_t beat_count;
+    _Atomic bool *flag;
     char pad_back[CACHE_LINE];
-} thread_state;
+};
 
 static _Thread_local thread_state ts;
+
+thread_state *hb_state() { return &ts; }
 
 // ============================= HEARTBEAT
 static hb_flag flags[MAX_THREADS];
@@ -61,30 +65,30 @@ bool beat(thread_state *ts) {
 /*
  * wires j as the head of the jobs list
  */
-void enque(jobref *j) {
-    j->next = ts.pj.head;
+void enque(jobref *j, thread_state *ts) {
+    j->next = ts->promotable_jobs_.head;
     j->prev = NULL;
-    if (ts.pj.head == NULL) {
-        ts.pj.tail = j;
+    if (ts->promotable_jobs_.head == NULL) {
+        ts->promotable_jobs_.tail = j;
     } else {
-        ts.pj.head->prev = j;
+        ts->promotable_jobs_.head->prev = j;
     }
-    ts.pj.head = j;
+    ts->promotable_jobs_.head = j;
 }
 
 /*
  * returns the oldest promotable job
  */
-jobref *pop_hb() {
-    jobref *j = ts.pj.tail;
+jobref *pop_hb(thread_state *ts) {
+    jobref *j = ts->promotable_jobs_.tail;
     if (!j) {
         return NULL;
     }
-    ts.pj.tail = j->prev;
-    if (ts.pj.tail) {
-        ts.pj.tail->next = NULL;
+    ts->promotable_jobs_.tail = j->prev;
+    if (ts->promotable_jobs_.tail) {
+        ts->promotable_jobs_.tail->next = NULL;
     } else {
-        ts.pj.head = NULL;
+        ts->promotable_jobs_.head = NULL;
     }
     return j;
 }
@@ -93,18 +97,17 @@ jobref *pop_hb() {
 /*
  * get oldest promotable job, push to the work stealing deque
  */
-void promote() {
-    jobref *jr = pop_hb();
+void promote(thread_state *ts) {
+    jobref *jr = pop_hb(ts);
     if (jr) {
         push_ws(jr->j);
     }
 }
 
-void hb_fork(jobref *jr) {
-    jr->j->done = 0;
-    enque(jr);
-    if (beat()) {
-        promote();
+void hb_fork(jobref *jr, thread_state *ts) {
+    enque(jr, ts);
+    if (beat(ts)) {
+        promote(ts);
     }
 }
 
@@ -113,14 +116,13 @@ void hb_fork(jobref *jr) {
  * Joins job j.
  * If j was claimed, does some other work while waiting for j to finish.
  */
-void hb_join(jobref *jr) {
-    if (ts.pj.head == jr) {
-        job *j = ts.pj.head->j;
-        ts.pj.head = ts.pj.head->next;
-
-        (j->fn)(j->arg);
-        j->done = 1;
-        return;
+bool hb_join(jobref *jr, thread_state *ts) {
+    if (ts->promotable_jobs_.head == jr) {
+        ts->promotable_jobs_.head = ts->promotable_jobs_.head->next;
+        if (ts->promotable_jobs_.head == NULL)
+            ts->promotable_jobs_.tail = NULL;
+        else
+            ts->promotable_jobs_.head->prev = NULL;
     }
     job *j = jr->j;
     while (!j->done) {
