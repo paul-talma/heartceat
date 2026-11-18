@@ -63,7 +63,7 @@ bool beat(thread_state *ts) {
 // ============================= PROMOTABLE JOB LIST
 
 /*
- * wires j as the head of the jobs list
+ * Wires j at the head of the jobs list.
  */
 void enque(jobref *j, thread_state *ts) {
     j->next = ts->promotable_jobs_.head;
@@ -77,7 +77,7 @@ void enque(jobref *j, thread_state *ts) {
 }
 
 /*
- * returns the oldest promotable job
+ * Returns the oldest promotable job.
  */
 jobref *pop_hb(thread_state *ts) {
     jobref *j = ts->promotable_jobs_.tail;

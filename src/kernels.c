@@ -2,6 +2,7 @@
 #include "forkjoin.h"
 #include "heartbeat.h"
 #include "heartbeat_loops.h"
+#include <arm_neon.h>
 #include <string.h>
 
 #define ARRAY_SIZE (1 << 20)
@@ -14,6 +15,17 @@ typedef struct {
     u64 result;
 } sum_arg;
 
+static u64 tree_work;
+
+static inline u64 node_work(u64 val) {
+    u64 x = val;
+    for (u64 k = 0; k < tree_work; k++) {
+        x = x * 6364136223846793005ULL + 1442695040888963407ULL;
+        __asm__ volatile("" : "+r"(x));
+    }
+    return val;
+}
+
 // =========================================== SERIAL
 
 static u64 run_serial(struct node *root, const struct kconfig *cfg) {
@@ -25,24 +37,24 @@ static u64 run_serial(struct node *root, const struct kconfig *cfg) {
 }
 
 // =========================================== FORK-JOIN
-static void fj_sum_job(void *p);
-static u64 fj_sum(struct node *node, size_t depth, size_t max_depth);
+static u64 run_tree_sum_fj(struct node *node, size_t depth, size_t max_depth);
 
 // closure body
 // unpacks args
-static void fj_sum_job(void *p) {
+static void tree_sum_fj_job(void *p) {
     sum_arg *a = p;
-    a->result = fj_sum(a->node, a->depth, a->max_depth);
+    a->result = run_tree_sum_fj(a->node, a->depth, a->max_depth);
 }
 
-static u64 fj_sum(struct node *node, size_t depth, size_t max_depth) {
+static u64 run_tree_sum_fj(struct node *node, size_t depth, size_t max_depth) {
     if (!node)
         return 0;
     if (max_depth <= depth) {
-        return run_serial(node, NULL);
+        return run_tree_sum_serial(node);
     }
     if (!node->right) { // don't fork on NULL branch
-        return fj_sum(node->left, depth + 1, max_depth) + node->val;
+        return run_tree_sum_fj(node->left, depth + 1, max_depth) +
+               node_work(node->val);
     }
     // create job
     sum_arg a = {
@@ -52,20 +64,21 @@ static u64 fj_sum(struct node *node, size_t depth, size_t max_depth) {
         .result = 0,
     };
     job j = {
-        .fn = &fj_sum_job,
+        .fn = &tree_sum_fj_job,
         .arg = &a,
         .done = 0,
     };
     // fork, sum left, join
     fj_fork(&j);
-    u64 left_sum = fj_sum(node->left, depth + 1, max_depth);
+    u64 left_sum = run_tree_sum_fj(node->left, depth + 1, max_depth);
     fj_join(&j);
-    return left_sum + a.result + node->val;
+    return left_sum + a.result + node_work(node->val);
 }
 
-static u64 run_fork_join(struct node *root, const struct kconfig *cfg) {
+static u64 tree_sum_fj(struct node *root, const struct kconfig *cfg) {
+    tree_work = cfg->work;
     fj_init(cfg->nthreads);
-    u64 sum = fj_sum(root, 0, MAX_DEPTH);
+    u64 sum = run_tree_sum_fj(root, 0, MAX_DEPTH);
     fj_shutdown();
     return sum;
 }
@@ -174,11 +187,11 @@ const struct kernel kernels[] =
          .max_depth = 100000},
         {.name = "fork-join",
          .desc = "computes the sum in parallel using fork join",
-         .run_tree = run_fork_join,
+         .run_tree = tree_sum_fj,
          .max_depth = 100000},
         {.name = "heartbeat",
          .desc = "computes the sum in parallel using heartbeat scheduling",
-         .run_tree = run_heartbeat,
+         .run_tree = tree_sum_hb,
          .max_depth = 100000},
         {.name = "serial_flat_loop",
          .desc = "sums an array serially",

@@ -6,6 +6,7 @@
 struct kconfig {
     size_t nthreads;
     u64 heartbeat;
+    u64 work;
 };
 
 typedef u64 tree_kernel(struct node *root, const struct kconfig *cfg);

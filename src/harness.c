@@ -383,8 +383,8 @@ int harness_run(const struct tcase *cs, int ncases, const struct kernel **ks, in
     double *times = xmalloc((size_t)cfg->reps * sizeof *times);
     int bad = 0;
 
-    printf("threads %zu, heartbeat %llu, reps %d (+1 warmup)\n", cfg->k.nthreads,
-           ULL(cfg->k.heartbeat), cfg->reps);
+    printf("threads %zu, heartbeat %llu, work %llu, reps %d (+1 warmup)\n",
+           cfg->k.nthreads, ULL(cfg->k.heartbeat), ULL(cfg->k.work), cfg->reps);
 
     for (int i = 0; i < ncases; i++) {
         const struct tcase *c = &cs[i];

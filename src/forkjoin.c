@@ -27,6 +27,6 @@ void fj_join(job *j) {
 }
 
 // ============================= INIT/SHUTDOWN
-void fj_init(size_t nt) { ws_init(nt); }
+void fj_init(size_t nt) { ws_init(nt, NULL); }
 
 void fj_shutdown() { ws_shutdown(); }
