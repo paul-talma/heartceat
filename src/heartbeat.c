@@ -100,6 +100,7 @@ jobref *pop_hb(thread_state *ts) {
 void promote(thread_state *ts) {
     jobref *jr = pop_hb(ts);
     if (jr) {
+        jr->j->done = 0;
         push_ws(jr->j);
     }
 }
