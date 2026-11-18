@@ -1,6 +1,8 @@
 #include "heartbeat.h"
 #include "types.h"
 #include "work_stealing.h"
+#include <pthread/qos.h>
+#include <time.h>
 
 #define CACHE_LINE 128
 
@@ -10,6 +12,10 @@ typedef struct {
 } promotable_jobs;
 
 typedef struct {
+    _Atomic bool v;
+    char pad[CACHE_LINE - sizeof(_Atomic bool)];
+} hb_flag;
+
     char pad_front[CACHE_LINE];
     promotable_jobs pj;
     size_t beat_count;
@@ -19,20 +25,35 @@ typedef struct {
 static _Thread_local thread_state ts;
 
 // ============================= HEARTBEAT
+static hb_flag flags[MAX_THREADS];
+static pthread_t hb_thread;
+static _Atomic bool hb_stop;
 static u64 beat_interval;
 
-/*
- * Increments beat count.
- * If count is over the beat interval, resets beat count and returns true.
- * Otherwise, returns false.
- * TODO: change this to a clock (currently beats once per loop iteration)
- */
-bool beat() {
-    if (++ts.beat_count >= beat_interval) {
-        ts.beat_count = 0;
-        return 1;
+static void *heartbeat_thread(void *arg) {
+    (void)arg;
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+    struct timespec iv = {
+        .tv_sec = beat_interval / 1000000000ull,
+        .tv_nsec = beat_interval % 1000000000ull,
+    };
+
+    while (!hb_stop) {
+        nanosleep(&iv, NULL);
+        for (size_t i = 0; i < nthreads; ++i)
+            atomic_store_explicit(&flags[i].v, 1, memory_order_relaxed);
     }
-    return 0;
+    return NULL;
+}
+
+/*
+ * Checks whether a heartbeat has elapsed.
+ */
+bool beat(thread_state *ts) {
+    if (!atomic_load_explicit(ts->flag, memory_order_relaxed))
+        return 0;
+    atomic_store_explicit(ts->flag, 0, memory_order_relaxed);
+    return 1;
 }
 
 // ============================= PROMOTABLE JOB LIST
@@ -108,9 +129,17 @@ void hb_join(jobref *jr) {
 }
 
 // ============================= INIT/SHUTDOWN
+void hb_thread_init(size_t id) { ts.flag = &flags[id].v; }
+
 void hb_runtime_init(size_t nt, u64 interval) {
+    hb_stop = 0;
     beat_interval = interval;
-    ws_init(nt);
+    ws_init(nt, hb_thread_init);
+    pthread_create(&hb_thread, NULL, heartbeat_thread, NULL);
 }
 
-void hb_runtime_shutdown() { ws_shutdown(); }
+void hb_runtime_shutdown() {
+    hb_stop = 1;
+    pthread_join(hb_thread, NULL);
+    ws_shutdown();
+}
