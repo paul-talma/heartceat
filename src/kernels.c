@@ -71,12 +71,12 @@ static u64 run_fork_join(struct node *root, const struct kconfig *cfg) {
 }
 
 // =========================================== HEARTBEAT
-static void hb_sum_job(void *p);
-static u64 hb_sum(struct node *node);
+static void tree_sum_job_hb(void *p);
+static u64 run_tree_sum_hb(struct node *node, thread_state *ts);
 
-static void hb_sum_job(void *p) {
+static void tree_sum_job_hb(void *p) {
     sum_arg *a = p;
-    a->result = hb_sum(a->node);
+    a->result = run_tree_sum_hb(a->node, hb_state());
 }
 
 static u64 run_tree_sum_hb(struct node *node, thread_state *ts) {

@@ -115,7 +115,10 @@ void hb_fork(jobref *jr, thread_state *ts) {
 // ============================= JOIN
 /*
  * Joins job j.
- * If j was claimed, does some other work while waiting for j to finish.
+ * If j is unclaimed, remove from list and return true (caller handles j
+ * directly).
+ * If j was claimed, does some other work while waiting for j to
+ * finish.
  */
 bool hb_join(jobref *jr, thread_state *ts) {
     if (ts->promotable_jobs_.head == jr) {
@@ -124,11 +127,13 @@ bool hb_join(jobref *jr, thread_state *ts) {
             ts->promotable_jobs_.tail = NULL;
         else
             ts->promotable_jobs_.head->prev = NULL;
+        return 1;
     }
     job *j = jr->j;
     while (!j->done) {
         ws_do_work();
     }
+    return 0;
 }
 
 // ============================= INIT/SHUTDOWN
