@@ -28,12 +28,19 @@ static inline u64 node_work(u64 val) {
 
 // =========================================== SERIAL
 
-static u64 run_serial(struct node *root, const struct kconfig *cfg) {
-    (void)cfg;
+static u64 run_tree_sum_serial(struct node *root) {
     if (!root)
         return 0;
-    return run_serial(root->left, NULL) + run_serial(root->right, NULL) +
-           root->val;
+    if (!root->right) {
+        return node_work(root->val) + run_tree_sum_serial(root->left);
+    }
+    return run_tree_sum_serial(root->left) + run_tree_sum_serial(root->right) +
+           node_work(root->val);
+}
+
+static u64 tree_sum_serial(struct node *root, const struct kconfig *cfg) {
+    tree_work = cfg->work;
+    return run_tree_sum_serial(root);
 }
 
 // =========================================== FORK-JOIN
