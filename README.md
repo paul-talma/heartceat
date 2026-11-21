@@ -50,10 +50,11 @@ The binary is `build/main`.
 make
 ./build/main                                       # run all kernels on tests/cases.txt
 ./build/main -l                                    # list kernels and cases
-./build/main -t perfect,random -k heartbeat -p 4   # selected cases and kernels, 4 threads
+./build/main -t perfect24,random4m -k heartbeat -p 4  # selected cases and kernels, 4 threads
 ./build/main -g 'perfect 20'                       # ad-hoc tree instead of a cases file
 ./build/main -f tests/vadd.txt -b serial_vadd      # vector add, speedups relative to serial_vadd
-make run ARGS="-r 10 -H 500"                       # pass arguments through make
+./build/main -w 100                                # 100 extra multiply-adds per tree node
+make run ARGS="-r 10 -H 50000"                     # pass arguments through make
 ```
 
 Options:
@@ -65,9 +66,9 @@ Options:
 - `-b NAME`: baseline kernel for speedups (default `serial`).
 - `-r N`: timed repetitions per kernel, after one warmup run (default 5).
 - `-p N`: number of worker threads (default: online cores).
-- `-H N`: heartbeat interval, counted in calls to `beat()` (default 1000).
+- `-H N`: heartbeat interval in nanoseconds (default 100000).
+- `-w N`: extra work per tree node (N multiply-adds) (default 0).
 
 ## TODOs
 
 - [ ] The memory allocated to jobs is currently leaked
-- [ ] The heartbeat is not clocked. Instead, it increments a counter at each loop iteration, resulting in uneven performance as work per iteration changes.
