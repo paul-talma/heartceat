@@ -1,6 +1,22 @@
-perfect   perfect  24
-random    random   4000000
-chains    chains   20 30 50000
-chain     chain    100000 left
-rchain    chain    100000 right
-spine     spine    1000 22
+# balanced
+perfect18   perfect  18
+perfect24   perfect  24
+
+# random shape
+random100k  random   100000      7
+random4m    random   4000000
+random4m-b  random   4000000     42
+
+# balanced core with long paths hanging off
+chains-few  chains   20 30 50000
+chains-many chains   16 2000 500
+chains-deep chains   12 4 90000
+
+# degenerate
+chain       chain    100000 left
+rchain      chain    100000 right
+
+# sequential prefix, then a parallel subtree
+spine       spine    1000  22
+spine-long  spine    90000 18
+spine-short spine    10    24

@@ -1,0 +1,7 @@
+empty       file     trees/empty.tree
+single      file     trees/single.tree
+small       file     trees/small.tree
+lopsided    file     trees/lopsided.tree
+perfect10   perfect  10
+random1k    random   1000
+rchain-short chain   1000   right
