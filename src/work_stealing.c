@@ -9,7 +9,8 @@ size_t nthreads;
 
 // ============================= DEQUE
 /*
- * head points to first job, tail to one past last
+ * A per-worker deque holding that worker's jobs.
+ * Head points to first job, tail to one past last.
  */
 typedef struct {
     job *jobs[DEQUE_SIZE];
@@ -23,8 +24,8 @@ static _Thread_local deque *self;
 static _Atomic i32 stop;
 
 /*
- * add a job at the end of the deque
- * if deque is full, errors out
+ * Add a job at the end of the deque.
+ * Error out if deque is full.
  */
 static void push(deque *d, job *j) {
     pthread_mutex_lock(&d->mut);
@@ -37,15 +38,11 @@ static void push(deque *d, job *j) {
 }
 
 /*
- * clears the deque
- */
-static void reset(deque *d) {
-    d->head = 0;
-    d->tail = 0;
-}
-
-/*
- * return job at the end of the deque, or NULL if deque is empty
+ * Pop a job from the end of the deque.
+ * This function is for the deque owner. Thieves `steal()` instead.
+ *
+ * Returns:
+ * Job pointer if deque is non-empty, NULL otherwise.
  */
 static job *pop(deque *d) {
     pthread_mutex_lock(&d->mut);
@@ -60,9 +57,15 @@ static job *pop(deque *d) {
 }
 
 /*
- * take a job from the front of the queue
- * thieves take, owners pop
- * `take` updates the deque's head if it points at an already claimed job
+ * Steal a job from the front of the queue.
+ * This function is for thieves. Deque owners `pop()` instead.
+ * Acquires a lock on the deque.
+ *
+ * Args
+ * `d`: pointer to a deque
+ *
+ * Returns:
+ * A pointer to a job if `d` is non-empty, otherwise `NULL`.
  */
 static job *take(deque *d) {
     pthread_mutex_lock(&d->mut);
@@ -77,13 +80,20 @@ static job *take(deque *d) {
     return j;
 }
 
+/*
+ * Public wrappers for push and pop;
+ */
 void push_ws(job *j) { push(self, j); }
 
 job *pop_ws() { return pop(self); }
 
 // ============================= WORKER
 /*
- * looks for a job in other workers' deques
+ * Looks for a job in other workers' deques.
+ * Skips empty deques.
+ * Workers start searching at their right hand neighbor because I don't know how
+ * to do rng in C.
+ * TODO: randomize start.
  */
 static job *try_steal() {
     for (size_t i = 0; i < nthreads; ++i) {
@@ -98,7 +108,10 @@ static job *try_steal() {
 }
 
 /*
- * runs and marks a job as done
+ * Runs and marks a job as done.
+ *
+ * Args
+ * `j`: pointer to a job
  */
 void ws_run_job(job *j) {
     (j->fn)(j->arg);
@@ -106,8 +119,8 @@ void ws_run_job(job *j) {
 }
 
 /*
- * fetches a job (from own deque or steals if empty) and runs it
- * returns if no job found
+ * Fetches a job (from own deque or steals if empty) and runs it.
+ * Returns if no job found.
  */
 void ws_do_work() {
     job *j;
@@ -120,7 +133,7 @@ void ws_do_work() {
 }
 
 /*
- * per-thread init function
+ * Per-thread init function.
  */
 static void (*thread_init)(size_t id);
 

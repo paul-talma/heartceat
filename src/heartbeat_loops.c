@@ -18,6 +18,9 @@ typedef struct {
  * Executes the loop described by loop descriptor p.
  * On a heartbeat, splits the current loop descriptor, registers a pending loop,
  * and continues running the lower half.
+ *
+ * args
+ * p: pointer to loop descriptor
  */
 static void run(void *p) {
     ld *d = p;
@@ -25,7 +28,7 @@ static void run(void *p) {
         d->body(d->ctx, i);
         if (beat(NULL) && d->high - i > 1) {
             // TODO: need to free these
-            ld *u = malloc(sizeof(*u)); // heap allocated lds
+            ld *u = malloc(sizeof(*u)); // heap allocated ld
             *u = *d;
             u->cur = (i + 1 + d->high) / 2;
             d->high = u->cur;
@@ -40,9 +43,6 @@ static void run(void *p) {
     atomic_fetch_sub(d->pending, 1);
 }
 
-/*
- * Loop runner. Runs the current loop descriptor and picks up jobs when done.
- */
 void hb_loop(void *p) {
     ld *d = p;
     run(d);

@@ -63,16 +63,20 @@ bool beat(thread_state *ts) {
 // ============================= PROMOTABLE JOB LIST
 
 /*
- * Wires j at the head of the jobs list.
+ * Wire j at the head of the jobs list.
  */
 void enque(jobref *j, thread_state *ts) {
     j->next = ts->promotable_jobs_.head;
     j->prev = NULL;
+    // if list was empty, set j as tail
     if (ts->promotable_jobs_.head == NULL) {
         ts->promotable_jobs_.tail = j;
-    } else {
+    }
+    // otherwise set the previous head's prev to j
+    else {
         ts->promotable_jobs_.head->prev = j;
     }
+    // set j as new head
     ts->promotable_jobs_.head = j;
 }
 
