@@ -15,12 +15,12 @@ typedef struct {
 
 // ============================= DEQUE
 void push_ws(job *j);
-job *pop_ws();
+job *pop_ws(void);
 
 // ============================= WORKER
 void ws_run_job(job *j);
-void ws_do_work();
+bool ws_do_work(void);
 
 // ============================= INIT/SHUTDOWN
 void ws_init(size_t nthreads, void (*init)(size_t id));
-void ws_shutdown();
+void ws_shutdown(void);

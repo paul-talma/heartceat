@@ -1,5 +1,6 @@
 #include "heartbeat.h"
 #include "types.h"
+#include "util.h"
 #include "work_stealing.h"
 #include <pthread/qos.h>
 #include <time.h>
@@ -124,6 +125,8 @@ void hb_fork(jobref *jr, thread_state *ts) {
  * If j was claimed, does some other work while waiting for j to
  * finish.
  */
+#define MAX_SPINS 128
+
 bool hb_join(jobref *jr, thread_state *ts) {
     if (ts->promotable_jobs_.head == jr) {
         ts->promotable_jobs_.head = ts->promotable_jobs_.head->next;
@@ -134,8 +137,13 @@ bool hb_join(jobref *jr, thread_state *ts) {
         return 1;
     }
     job *j = jr->j;
+    size_t spins = 1;
     while (!j->done) {
-        ws_do_work();
+        if (ws_do_work()) {
+            spins = 1;
+            continue;
+        }
+        backoff(&spins, MAX_SPINS);
     }
     return 0;
 }

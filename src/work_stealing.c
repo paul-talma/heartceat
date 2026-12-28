@@ -1,9 +1,14 @@
 #include "work_stealing.h"
+#include "util.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #define DEQUE_SIZE (1 << 16)
+#define CLDEQUE_SIZE (1 << 16)
+#define SLOT(i) ((i) & (DEQUE_SIZE - 1)) // same as i % deque_size
+
+#define MAX_SPINS 1024
 
 size_t nthreads;
 
@@ -118,14 +123,16 @@ void ws_run_job(job *j) {
  * Fetches a job (from own deque or steals if empty) and runs it.
  * Returns if no job found.
  */
-void ws_do_work() {
+bool ws_do_work(void) {
     job *j;
     j = pop(self);
     if (!j)
         j = try_steal();
-    if (j) {
-        ws_run_job(j);
+    if (!j) {
+        return 0;
     }
+    ws_run_job(j);
+    return 0;
 }
 
 /*
@@ -143,6 +150,7 @@ static void *worker(void *arg) {
     self = &deques[worker_id];
     if (thread_init)
         thread_init(worker_id);
+    size_t spins = 1;
     while (!stop) {
         ws_do_work();
     }

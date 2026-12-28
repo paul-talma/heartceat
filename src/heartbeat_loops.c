@@ -1,5 +1,6 @@
 #include "heartbeat_loops.h"
 #include "heartbeat.h"
+#include "util.h"
 #include "work_stealing.h"
 #include <stdlib.h>
 
@@ -43,10 +44,17 @@ static void run(void *p) {
     atomic_fetch_sub(d->pending, 1);
 }
 
+#define MAX_SPINS 128
+
 void hb_loop(void *p) {
     ld *d = p;
     run(d);
+    size_t spins = 1;
     while (0 < *d->pending) {
-        ws_do_work();
+        if (ws_do_work()) {
+            spins = 1;
+            continue;
+        }
+        backoff(&spins, MAX_SPINS);
     }
 }

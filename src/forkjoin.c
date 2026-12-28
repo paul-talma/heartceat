@@ -1,4 +1,5 @@
 #include "forkjoin.h"
+#include "util.h"
 
 // ============================= FORK
 /*
@@ -11,6 +12,8 @@ void fj_fork(job *j) {
 
 // ============================= JOIN
 
+#define MAX_SPINS 128
+
 /*
  * waits for job j to finish
  * if j is unclaimed, runs j
@@ -21,8 +24,14 @@ void fj_join(job *j) {
         ws_run_job(j);
         return;
     }
+    size_t spins = 1;
+
     while (!j->done) {
-        ws_do_work();
+        if (ws_do_work()) {
+            spins = 1;
+            continue;
+        }
+        backoff(&spins, MAX_SPINS);
     }
 }
 

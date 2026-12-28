@@ -57,3 +57,21 @@ static inline int arg_u64(int argc, char **argv, int i, u64 def, u64 *out) {
     }
     return parse_u64(argv[i], out);
 }
+
+// Brief pause for spin-wait loops.
+static inline void cpu_relax(void) {
+#if defined(__aarch64__)
+    __asm__ volatile("isb");
+#elif defined(__x86_64__)
+    __asm__ volatile("pause");
+#endif
+}
+
+static inline void backoff(size_t *spins, size_t max) {
+    for (size_t i = 0; i < *spins; ++i) {
+        cpu_relax();
+    }
+    if (*spins < max) {
+        *spins *= 2;
+    }
+}
