@@ -94,13 +94,11 @@ job *pop_ws() { return pop(self); }
  * TODO: randomize start.
  */
 static job *try_steal() {
-    for (size_t i = 0; i < nthreads; ++i) {
-        deque *d = &deques[i];
-        if (d != self) {
-            if (d->head == d->tail)
-                continue;
-            return take(d);
-        }
+    size_t me = self - deques;
+    for (size_t k = 1; k < nthreads; ++k) {
+        job *j = steal(&deques[(me + k) % nthreads]);
+        if (j)
+            return j;
     }
     return NULL;
 }
