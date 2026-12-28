@@ -29,11 +29,12 @@ static _Atomic i32 stop;
  */
 static void push(deque *d, job *j) {
     pthread_mutex_lock(&d->mut);
-    if (d->tail == DEQUE_SIZE) {
+    // deque full
+    if (d->tail - d->head == DEQUE_SIZE) {
         printf("Too many jobs on deque\n");
         exit(1);
     }
-    d->jobs[d->tail++] = j;
+    d->jobs[SLOT(d->tail++)] = j;
     pthread_mutex_unlock(&d->mut);
 }
 
@@ -47,11 +48,10 @@ static void push(deque *d, job *j) {
 static job *pop(deque *d) {
     pthread_mutex_lock(&d->mut);
     if (d->head == d->tail) { // deque empty
-        reset(d);
         pthread_mutex_unlock(&d->mut);
         return NULL;
     }
-    job *j = d->jobs[--d->tail];
+    job *j = d->jobs[SLOT(--d->tail)];
     pthread_mutex_unlock(&d->mut);
     return j;
 }
@@ -67,15 +67,13 @@ static job *pop(deque *d) {
  * Returns:
  * A pointer to a job if `d` is non-empty, otherwise `NULL`.
  */
-static job *take(deque *d) {
+static job *steal(deque *d) {
     pthread_mutex_lock(&d->mut);
     if (d->head == d->tail) { // deque empty
         pthread_mutex_unlock(&d->mut);
         return NULL;
     }
-    job *j = d->jobs[d->head++];
-    if (d->head == d->tail) // reset if we took the last job
-        reset(d);
+    job *j = d->jobs[SLOT(d->head++)];
     pthread_mutex_unlock(&d->mut);
     return j;
 }
